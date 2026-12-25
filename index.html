@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daily Sudoku</title>
+<meta name="claude:search" content="A daily sudoku game with a fresh puzzle every day in easy, medium and hard. Tap a cell and a number to play, with pencil notes, undo, hints, an on/off switch for red mistake highlighting, a timer and a solving streak. A clean white board with blue numbers under a deep blue header, like a newspaper puzzle page.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2bd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+@font-face{font-family:Outfit;font-weight:400;font-display:swap;src:url(outfit-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:500;font-display:swap;src:url(outfit-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:600;font-display:swap;src:url(outfit-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:700;font-display:swap;src:url(outfit-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0f1f);--ink:light-dark(#14110f,#eceefe);--acc:light-dark(#1d2bd8,#8b97ff);--band:light-dark(#1d2bd8,#151b60);--cell:light-dark(#fff,#161a33);--line:light-dark(#c9cde0,#2c3156);--peer:light-dark(#eef1ff,#1d2246);--sel:light-dark(#c3cbff,#3a47a0);--same:light-dark(#dce1ff,#2a3274);--bad:light-dark(#d4252f,#ff6b72);--mute:light-dark(#5b6075,#a3a8c4);--soft:light-dark(#f2f4fb,#171b36)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:#fff;padding:calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left))}
+header .in{max-width:1000px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px}
+h1{margin:0;font-size:clamp(32px,7vw,46px);line-height:1.05;font-weight:700}
+header p{margin:4px 0 0;opacity:.85;font-size:16px}
+.streak{font-size:15px;background:rgba(255,255,255,.14);padding:6px 12px;border-radius:99px}
+.streak b{font-size:20px}
+</style>
+<header><div class="in">
+  <div><h1>Daily Sudoku</h1><p id="date"></p></div>
+  <div class="streak" id="streak"><b>0</b> day streak</div>
+</div></header>
+
+<style>
+main{max-width:1000px;margin:0 auto;padding:16px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:grid;gap:18px}
+@media(min-width:820px){main{grid-template-columns:minmax(0,520px) minmax(0,1fr);align-items:start;padding-top:24px}}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.tabs{display:flex;background:var(--soft);border-radius:12px;padding:4px;gap:2px}
+.tabs button{border:0;background:none;padding:0 14px;min-height:40px;border-radius:9px;font-weight:500;color:var(--mute)}
+.tabs button.on{background:var(--cell);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.tabs .ok{color:var(--acc);margin-left:4px}
+.time{font-variant-numeric:tabular-nums;font-weight:600;font-size:20px}
+.wrap{position:relative}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:var(--ink);border:3px solid var(--ink);border-radius:6px;overflow:hidden;width:100%;aspect-ratio:1}
+.box{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
+.c{border:0;background:var(--cell);padding:0;display:grid;place-items:center;font-size:clamp(20px,6.4vw,32px);font-weight:500;color:var(--acc);aspect-ratio:1;line-height:1}
+.c.g{color:var(--ink);font-weight:600}
+.c.peer{background:var(--peer)}
+.c.same{background:var(--same)}
+.c.sel{background:var(--sel)}
+.c.bad{color:var(--bad)}
+.c:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.nt{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;padding:2px;font-size:clamp(9px,2.4vw,13px);color:var(--mute);font-weight:500}
+.nt i{font-style:normal;display:grid;place-items:center}
+.nt i.hi{color:var(--acc);font-weight:700}
+.msg{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:6px;text-align:center;padding:20px}
+.msg[hidden]{display:none}
+.msg h2{margin:0 0 6px;font-size:36px;line-height:1.05;color:var(--acc)}
+.msg p{margin:0 0 16px;color:var(--mute)}
+</style>
+<section>
+  <div class="top">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="time" id="time" aria-label="Time">0:00</div>
+  </div>
+  <div class="wrap">
+    <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+    <div class="msg" id="msg"><div><h2 id="msgH">Making today's puzzle…</h2><p id="msgP"></p><div id="msgB"></div></div></div>
+  </div>
+</section>
+
+<style>
+.side{display:grid;gap:14px;align-content:start}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tools button{border:0;background:var(--soft);border-radius:12px;min-height:60px;display:grid;place-items:center;gap:2px;padding:8px 4px;font-size:14px;font-weight:500}
+.tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tools button.on{background:var(--acc);color:#fff}
+.tools small{font-size:12px;opacity:.8}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+@media(min-width:820px){.pad{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pad button{min-height:78px;font-size:34px}}
+.pad button{border:0;background:var(--soft);border-radius:12px;min-height:62px;font-size:clamp(24px,6.5vw,30px);font-weight:600;color:var(--acc);display:grid;place-items:center;align-content:center;line-height:1}
+.pad button small{font-size:11px;color:var(--mute);font-weight:500;margin-top:4px}
+.pad button.full{opacity:.3}
+.pad button:active,.tools button:active{transform:scale(.96)}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.foot button{border:0;background:none;color:var(--mute);text-decoration:underline;padding:10px 0;min-height:44px}
+.foot .sw{text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:10px}
+.sw span{width:42px;height:24px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}
+.sw span::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw[aria-pressed=true] span{background:var(--acc)}
+.sw[aria-pressed=true] span::after{transform:translateX(18px)}
+.go{border:0;background:var(--acc);color:#fff;font-weight:600;border-radius:12px;padding:0 20px;min-height:48px;margin:4px}
+.go.alt{background:var(--soft);color:var(--ink)}
+</style>
+<section class="side">
+  <div class="tools">
+    <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
+    <button id="erase" aria-label="Erase"><svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7M5 11l9 9"/></svg>Erase</button>
+    <button id="notes" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span id="notesL">Notes off</span></button>
+    <button id="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2Z"/></svg><span>Hint <small id="hintN"></small></span></button>
+  </div>
+  <div class="pad" id="pad"></div>
+  <div class="foot">
+    <span>Type 1–9 · arrows to move · N for notes</span>
+    <button id="bad" class="sw" aria-pressed="true">Show mistakes in red <span></span></button>
+    <button id="restart">Restart puzzle</button>
+  </div>
+</section>
+</main>
+
+<style>
+#inst{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:var(--band);color:#fff;border-radius:16px;padding:12px 12px 12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);z-index:9}
+#inst[hidden]{display:none}
+#inst p{margin:0;flex:1;font-size:15px;line-height:1.35}
+#inst button{border:0;border-radius:10px;min-height:44px;padding:0 14px;font-weight:600}
+#instGo{background:#fff;color:#1d2bd8}
+#instX{background:none;color:#fff;font-size:22px;padding:0 8px}
+</style>
+<div id="inst" hidden><p id="instP"></p><button id="instGo" hidden>Install</button><button id="instX" aria-label="Dismiss">×</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const D=new Date();
+const today=`${D.getFullYear()}-${String(D.getMonth()+1).padStart(2,'0')}-${String(D.getDate()).padStart(2,'0')}`;
+const DIFFS=[['easy','Easy',38],['medium','Medium',30],['hard','Hard',25]];
+$('date').textContent=D.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const shuf=(a,r)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const ROW=i=>Math.floor(i/9),COL=i=>i%9,BOX=i=>Math.floor(ROW(i)/3)*3+Math.floor(COL(i)/3);
+const PEERS=[...Array(81)].map((_,i)=>{const s=[];for(let j=0;j<81;j++)if(j!==i&&(ROW(j)===ROW(i)||COL(j)===COL(i)||BOX(j)===BOX(i)))s.push(j);return s});
+const PS=PEERS.map(a=>new Set(a));
+const pop=m=>{let c=0;while(m){m&=m-1;c++}return c};
+const cands=(g,i)=>{let m=0;for(const p of PEERS[i])if(g[p])m|=1<<g[p];return ~m&0x3FE};
+function count(g,lim){let best=-1,bm=0,bc=10;
+  for(let i=0;i<81;i++)if(!g[i]){const m=cands(g,i),c=pop(m);if(c<bc){bc=c;best=i;bm=m;if(!c)return 0}}
+  if(best<0)return 1;let n=0;
+  for(let d=1;d<=9&&n<lim;d++)if(bm>>d&1){g[best]=d;n+=count(g,lim-n)}
+  g[best]=0;return n}
+function fill(g,r){const i=g.indexOf(0);if(i<0)return true;const m=cands(g,i);
+  for(const d of shuf([1,2,3,4,5,6,7,8,9],r))if(m>>d&1){g[i]=d;if(fill(g,r))return true}
+  g[i]=0;return false}
+function make(diff,target){const r=rng(today+':'+diff);const sol=Array(81).fill(0);fill(sol,r);const p=sol.slice();let giv=81;
+  for(const i of shuf([...Array(81).keys()],r)){if(giv<=target)break;const v=p[i];p[i]=0;if(count(p.slice(),2)!==1)p[i]=v;else giv--}
+  return{p,sol}}
+
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const key=d=>`sudoku:${today}:${d}`;
+const mem={};
+let S=null,sel=-1,notes=false,armed=false,showBad=store.get('sudoku:showBad')??true;
+
+const board=$('board');
+board.innerHTML=[...Array(9)].map((_,b)=>`<div class="box">${[...Array(9)].map((_,k)=>`<button class="c" role="gridcell" data-i="${(Math.floor(b/3)*3+Math.floor(k/3))*9+(b%3)*3+k%3}"></button>`).join('')}</div>`).join('');
+const cells=[];board.querySelectorAll('.c').forEach(c=>cells[+c.dataset.i]=c);
+$('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" aria-label="${d}">${d}<small></small></button>`).join('');
+const padB=[...$('pad').children];
+
+const fmt=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+function solved(){return store.get('sudoku:solved')||{}}
+function streak(){const s=solved();let n=0;const d=new Date();const k=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
+  if(!s[k(d)])d.setDate(d.getDate()-1);
+  while(s[k(d)]){n++;d.setDate(d.getDate()-1)}return n}
+
+function tabs(){const s=solved()[today]||{};
+  $('tabs').innerHTML=DIFFS.map(([id,l])=>`<button role="tab" data-t="${id}" class="${S&&S.diff===id?'on':''}" aria-selected="${S&&S.diff===id}">${l}${s[id]!=null?'<span class="ok">✓</span>':''}</button>`).join('');
+  const n=streak();$('streak').innerHTML=`<b>${n}</b> day streak`}
+
+function render(){if(!S)return;const sv=sel>=0?S.v[sel]:0;
+  cells.forEach((c,i)=>{const v=S.v[i],cl=['c'];
+    if(S.p[i])cl.push('g');else if(showBad&&v&&v!==S.sol[i])cl.push('bad');
+    if(i===sel)cl.push('sel');else if(sv&&v===sv)cl.push('same');else if(sel>=0&&PS[sel].has(i))cl.push('peer');
+    c.className=cl.join(' ');
+    c.innerHTML=v?v:(S.n[i]?`<span class="nt">${[1,2,3,4,5,6,7,8,9].map(d=>`<i class="${d===sv?'hi':''}">${S.n[i]>>d&1?d:''}</i>`).join('')}</span>`:'');
+    c.setAttribute('aria-label',`Row ${ROW(i)+1}, column ${COL(i)+1}${v?', '+v:', empty'}`)});
+  padB.forEach((b,k)=>{const d=k+1,left=9-S.v.filter((x,i)=>x===d&&(!showBad||x===S.sol[i])).length;b.className=left<=0?'full':'';b.querySelector('small').textContent=left>0?left:''});
+  $('notes').classList.toggle('on',notes);$('notes').setAttribute('aria-pressed',notes);$('notesL').textContent=notes?'Notes on':'Notes off';
+  $('bad').setAttribute('aria-pressed',showBad);
+  $('hintN').textContent=S.hints?`(${S.hints})`:'';
+  $('time').textContent=fmt(S.t);
+  $('restart').textContent=armed?'Tap again to restart':'Restart puzzle';
+  if(S.done){const nx=DIFFS.find(([id])=>(solved()[today]||{})[id]==null);
+    $('msgH').textContent='Solved!';
+    $('msgP').textContent=`${DIFFS.find(x=>x[0]===S.diff)[1]} in ${fmt(S.t)}${S.hints?` with ${S.hints} hint${S.hints>1?'s':''}`:''}. New puzzles tomorrow.`;
+    $('msgB').innerHTML=(nx?`<button class="go" data-t="${nx[0]}">Play ${nx[1]}</button>`:'')+`<button class="go alt" id="view">View board</button>`;
+    $('msg').hidden=!!S.peek}
+  else $('msg').hidden=true}
+
+function load(diff){
+  let s=mem[diff]||store.get(key(diff));
+  if(!s||!s.p){$('msg').hidden=false;$('msgH').textContent="Making today's puzzle…";$('msgP').textContent='';$('msgB').innerHTML='';
+    const t=DIFFS.find(x=>x[0]===diff)[2];const{p,sol}=make(diff,t);
+    s={diff,p,sol,v:p.slice(),n:Array(81).fill(0),t:0,done:false,hints:0,undo:[]}}
+  mem[diff]=s;S=s;S.peek=false;sel=S.done?-1:S.v.findIndex(x=>!x);armed=false;
+  store.set('sudoku:last',diff);save();tabs();render()}
+function save(){if(S)store.set(key(S.diff),S)}
+
+function push(){S.undo.push([S.v.slice(),S.n.slice()]);if(S.undo.length>150)S.undo.shift()}
+function check(){if(S.v.every((x,i)=>x===S.sol[i])){S.done=true;sel=-1;const s=solved();(s[today]=s[today]||{})[S.diff]=S.t;store.set('sudoku:solved',s);tabs()}}
+function put(d){if(!S||S.done||sel<0||S.p[sel])return;const i=sel;
+  if(notes&&d){if(S.v[i])return;push();S.n[i]^=1<<d}
+  else{if(!d&&!S.v[i]&&!S.n[i])return;push();S.v[i]=S.v[i]===d?0:d;S.n[i]=0;
+    if(S.v[i])for(const p of PEERS[i])S.n[p]&=~(1<<S.v[i]);check()}
+  armed=false;save();render()}
+function undo(){if(!S||S.done||!S.undo.length)return;const[v,n]=S.undo.pop();S.v=v;S.n=n;save();render()}
+function hint(){if(!S||S.done)return;let i=sel;
+  if(i<0||S.p[i]||S.v[i]===S.sol[i])i=S.v.findIndex((x,k)=>x!==S.sol[k]);if(i<0)return;
+  push();sel=i;S.v[i]=S.sol[i];S.n[i]=0;for(const p of PEERS[i])S.n[p]&=~(1<<S.v[i]);S.hints++;check();save();render()}
+
+board.addEventListener('click',e=>{const c=e.target.closest('.c');if(!c||!S||S.done)return;sel=+c.dataset.i;render()});
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)put(+b.dataset.d)});
+$('undo').onclick=undo;$('erase').onclick=()=>put(0);$('hint').onclick=hint;
+$('notes').onclick=()=>{notes=!notes;render()};
+$('bad').onclick=()=>{showBad=!showBad;store.set('sudoku:showBad',showBad);render()};
+$('restart').onclick=()=>{if(!S)return;if(!armed){armed=true;render();setTimeout(()=>{armed=false;render()},3000);return}
+  const s=solved();if(s[today])delete s[today][S.diff];store.set('sudoku:solved',s);
+  Object.assign(S,{v:S.p.slice(),n:Array(81).fill(0),t:0,done:false,hints:0,undo:[]});armed=false;sel=S.v.findIndex(x=>!x);save();tabs();render()};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t)load(t.dataset.t);if(e.target.id==='view'){S.peek=true;render()}});
+document.addEventListener('keydown',e=>{if(!S||S.done)return;const k=e.key;
+  if(/^[1-9]$/.test(k)){put(+k);e.preventDefault()}
+  else if(k==='Backspace'||k==='Delete'||k==='0'){put(0);e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){undo();e.preventDefault()}
+  else if(k==='n'||k==='N'){notes=!notes;render()}
+  else if(k.startsWith('Arrow')){if(sel<0)sel=0;let r=ROW(sel),c=COL(sel);
+    if(k==='ArrowUp')r=(r+8)%9;if(k==='ArrowDown')r=(r+1)%9;if(k==='ArrowLeft')c=(c+8)%9;if(k==='ArrowRight')c=(c+1)%9;
+    sel=r*9+c;render();cells[sel].focus();e.preventDefault()}});
+setInterval(()=>{if(S&&!S.done&&document.visibilityState==='visible'){S.t++;$('time').textContent=fmt(S.t);if(S.t%5===0)save()}},1000);
+
+window.claude?.hot?.snapshot(()=>({diff:S?.diff,notes}));
+const start=d=>{notes=!!d?.notes;const diff=d?.diff||store.get('sudoku:last')||'easy';setTimeout(()=>load(DIFFS.some(x=>x[0]===diff)?diff:'easy'),30)};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+<script>
+{
+const hosted=location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname);
+if(hosted&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+const box=document.getElementById('inst'),P=document.getElementById('instP'),go=document.getElementById('instGo');
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let off=false;try{off=localStorage.getItem('sudoku:noInstall')==='1'}catch(e){}
+let ev=null;
+if(hosted&&!standalone&&!off){
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;P.textContent='Install Daily Sudoku on your home screen to play offline.';go.hidden=false;box.hidden=false});
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios){P.innerHTML='To install: tap <b>Share</b>, then <b>Add to Home Screen</b>.';box.hidden=false}
+}
+go.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice.catch(()=>{});ev=null;box.hidden=true};
+document.getElementById('instX').onclick=()=>{box.hidden=true;try{localStorage.setItem('sudoku:noInstall','1')}catch(e){}};
+addEventListener('appinstalled',()=>box.hidden=true);
+}
+</script>
+</body>
+</html>
